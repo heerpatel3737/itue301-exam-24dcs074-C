@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CalendarPlus } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  XCircle,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../services/api";
+import { pushNotification } from "../utils/notifications";
 import AppointmentCard from "../components/AppointmentCard";
+import AppointmentFeedback from "../components/AppointmentFeedback";
 import Loading from "../components/Loading";
 
 export default function MyAppointmentsPage() {
@@ -62,6 +70,10 @@ export default function MyAppointmentsPage() {
         prev.map((item) => (item._id === updated._id ? updated : item))
       );
       setActionMessage(`Appointment ${appointmentNo} has been cancelled.`);
+      pushNotification({
+        title: `Appointment Cancelled (${appointmentNo})`,
+        message: `Your slot with ${updated.doctorId?.name || "your doctor"} has been released.`,
+      });
     } catch (err) {
       if (err.status === 401) {
         logout();
@@ -81,6 +93,18 @@ export default function MyAppointmentsPage() {
     return matchesStatus && matchesVisitType;
   });
 
+  // Appointment statistics derived directly from the logged-in patient's actual data
+  const totalAppointments = appointments.length;
+  const upcomingAppointments = appointments.filter((a) =>
+    ["booked", "checked-in", "in-consultation"].includes(a.status)
+  ).length;
+  const completedVisits = appointments.filter(
+    (a) => a.status === "completed"
+  ).length;
+  const cancelledAppointments = appointments.filter(
+    (a) => a.status === "cancelled"
+  ).length;
+
   return (
     <main className="container page-section">
       <div className="page-header">
@@ -98,6 +122,48 @@ export default function MyAppointmentsPage() {
           New Appointment
         </Link>
       </div>
+
+      <section className="stats-grid" aria-label="Appointment statistics">
+        <div className="stat-card">
+          <div className="stat-icon stat-icon-total" aria-hidden="true">
+            <CalendarDays size={20} />
+          </div>
+          <div>
+            <span className="stat-label">Total Appointments</span>
+            <strong className="stat-value">{totalAppointments}</strong>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon stat-icon-upcoming" aria-hidden="true">
+            <Clock size={20} />
+          </div>
+          <div>
+            <span className="stat-label">Upcoming</span>
+            <strong className="stat-value">{upcomingAppointments}</strong>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon stat-icon-completed" aria-hidden="true">
+            <CheckCircle2 size={20} />
+          </div>
+          <div>
+            <span className="stat-label">Completed Visits</span>
+            <strong className="stat-value">{completedVisits}</strong>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon stat-icon-cancelled" aria-hidden="true">
+            <XCircle size={20} />
+          </div>
+          <div>
+            <span className="stat-label">Cancelled</span>
+            <strong className="stat-value">{cancelledAppointments}</strong>
+          </div>
+        </div>
+      </section>
 
       <div className="filters-bar" aria-label="Appointment filters">
         <div className="filter-field">
@@ -167,17 +233,24 @@ export default function MyAppointmentsPage() {
       ) : (
         <div className="appointments-grid">
           {filteredAppointments.map((appt) => (
-            <AppointmentCard
-              key={appt._id}
-              appointmentNo={appt.appointmentNo}
-              doctorName={appt.doctorId?.name || "Clinic Doctor"}
-              date={appt.date}
-              timeSlot={appt.timeSlot}
-              visitType={appt.visitType}
-              status={appt.status}
-              fee={appt.fee}
-              onCancel={handleCancel}
-            />
+            <div key={appt._id} className="appointment-item-wrap">
+              <AppointmentCard
+                appointmentNo={appt.appointmentNo}
+                doctorName={appt.doctorId?.name || "Clinic Doctor"}
+                date={appt.date}
+                timeSlot={appt.timeSlot}
+                visitType={appt.visitType}
+                status={appt.status}
+                fee={appt.fee}
+                onCancel={handleCancel}
+              />
+              {appt.status === "completed" && (
+                <AppointmentFeedback
+                  appointmentNo={appt.appointmentNo}
+                  doctorName={appt.doctorId?.name || "Clinic Doctor"}
+                />
+              )}
+            </div>
           ))}
         </div>
       )}

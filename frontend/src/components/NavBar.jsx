@@ -1,9 +1,20 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { CalendarPlus, ClipboardList, LogOut, Stethoscope } from "lucide-react";
+import {
+  CalendarPlus,
+  ClipboardList,
+  HelpCircle,
+  LogOut,
+  Moon,
+  Stethoscope,
+  Sun,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import NotificationBell from "./NotificationBell";
 
 export default function NavBar() {
   const { user, token, role, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -78,6 +89,36 @@ export default function NavBar() {
               Doctor Panel
             </Link>
           )}
+
+          <Link
+            to="/faq"
+            className={`nav-link ${location.pathname === "/faq" ? "active" : ""}`}
+          >
+            <HelpCircle
+              size={15}
+              style={{ verticalAlign: "-2px", marginRight: 5 }}
+            />
+            FAQ
+          </Link>
+
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            onClick={toggleTheme}
+            aria-label={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+            title={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+          >
+            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+            <span className="theme-toggle-label">
+              {theme === "dark" ? "Light" : "Dark"}
+            </span>
+          </button>
+
+          {token && <NotificationBell />}
 
           {token && user && (
             <>

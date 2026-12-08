@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Calendar, Clock, ShieldCheck, Video } from "lucide-react";
+import { Calendar, Clock, ShieldCheck, Stethoscope, Video } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../services/api";
+import DoctorProfileCard from "../components/DoctorProfileCard";
+import FaqSection from "../components/FaqSection";
 
 export default function LoginPage() {
   const { user, token, role, login } = useAuth();
@@ -17,6 +19,19 @@ export default function LoginPage() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [featuredDoctors, setFeaturedDoctors] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/doctors")
+      .then((res) => {
+        if (active) setFeaturedDoctors((res.doctors || []).slice(0, 4));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -360,6 +375,47 @@ export default function LoginPage() {
           )}
         </div>
       </section>
+
+      {featuredDoctors.length > 0 && (
+        <section
+          className="featured-doctors-section"
+          aria-labelledby="featured-doctors-heading"
+        >
+          <div className="page-header" style={{ marginBottom: "1.25rem" }}>
+            <div>
+              <span className="page-eyebrow">
+                <Stethoscope
+                  size={13}
+                  style={{ verticalAlign: "-2px", marginRight: 5 }}
+                />
+                Featured Doctors
+              </span>
+              <h2 id="featured-doctors-heading" style={{ marginBottom: "0.3rem" }}>
+                Meet our clinic specialists
+              </h2>
+              <p className="page-subtitle">
+                Experienced physicians across specialities with transparent
+                in-person and video consultation fees.
+              </p>
+            </div>
+            {token && role === "patient" && (
+              <Link to="/book" className="btn btn-secondary">
+                Book with a Specialist
+              </Link>
+            )}
+          </div>
+
+          <div className="featured-doctors-grid">
+            {featuredDoctors.map((doc) => (
+              <DoctorProfileCard key={doc._id} doctor={doc} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div style={{ paddingBottom: "3.5rem" }}>
+        <FaqSection />
+      </div>
     </main>
   );
 }

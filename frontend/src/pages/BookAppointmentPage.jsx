@@ -5,11 +5,12 @@ import {
   Clock,
   IndianRupee,
   MapPin,
-  Stethoscope,
   Video,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../services/api";
+import { pushNotification } from "../utils/notifications";
+import DoctorProfileCard from "../components/DoctorProfileCard";
 import Loading from "../components/Loading";
 
 const TIME_SLOTS = [
@@ -108,6 +109,10 @@ export default function BookAppointmentPage() {
         },
       });
       setBookedAppointment(data.appointment);
+      pushNotification({
+        title: `Appointment Booked (${data.appointment.appointmentNo})`,
+        message: `${selectedDoctor.name} on ${date} at ${timeSlot} (${visitType}).`,
+      });
     } catch (err) {
       if (err.status === 401) {
         logout();
@@ -158,56 +163,15 @@ export default function BookAppointmentPage() {
               </div>
             ) : (
               <div className="doctor-grid">
-                {doctors.map((doc) => {
-                  const isSelected = doc._id === doctorId;
-                  return (
-                    <button
-                      key={doc._id}
-                      type="button"
-                      disabled={!doc.isAvailable}
-                      className={`doctor-card ${isSelected ? "selected" : ""}`}
-                      onClick={() => setDoctorId(doc._id)}
-                    >
-                      <div className="doctor-avatar" aria-hidden="true">
-                        <Stethoscope size={20} />
-                      </div>
-                      <h3 style={{ fontSize: "1.02rem", marginBottom: "0.2rem" }}>
-                        {doc.name}
-                      </h3>
-                      <p
-                        style={{
-                          margin: "0 0 0.75rem",
-                          fontSize: "0.88rem",
-                          color: "var(--text-secondary)",
-                        }}
-                      >
-                        {doc.specialization}
-                      </p>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: "0.5rem",
-                        }}
-                      >
-                        <strong style={{ color: "var(--brand-teal)" }}>
-                          ₹{doc.consultationFee}
-                        </strong>
-                        <span
-                          className="status-badge"
-                          style={
-                            doc.isAvailable
-                              ? { backgroundColor: "#dcefeb", color: "#176b68" }
-                              : { backgroundColor: "#eef1f2", color: "#5b676d" }
-                          }
-                        >
-                          {doc.isAvailable ? "Available" : "Unavailable"}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+                {doctors.map((doc) => (
+                  <DoctorProfileCard
+                    key={doc._id}
+                    doctor={doc}
+                    interactive
+                    selected={doc._id === doctorId}
+                    onSelect={setDoctorId}
+                  />
+                ))}
               </div>
             )}
           </section>
