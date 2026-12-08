@@ -1,0 +1,186 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { CalendarPlus } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { apiRequest } from "../services/api";
+import AppointmentCard from "../components/AppointmentCard";
+import Loading from "../components/Loading";
+
+export default function MyAppointmentsPage() {
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
+
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [visitTypeFilter, setVisitTypeFilter] = useState("All");
+
+  useEffect(() => {
+    let active = true;
+    const fetchAppointments = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const data = await apiRequest("/appointments/my", { token });
+        if (!active) return;
+        setAppointments(data.appointments || []);
+      } catch (err) {
+        if (!active) return;
+        if (err.status === 401) {
+          logout();
+          navigate("/");
+          return;
+        }
+        setError("Unable to load your appointments. Please try again.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    fetchAppointments();
+    return () => {
+      active = false;
+    };
+  }, [token, logout, navigate]);
+
+  const handleCancel = async (appointmentNo) => {
+    setActionMessage("");
+    const target = appointments.find((a) => a.appointmentNo === appointmentNo);
+    if (!target) return;
+
+    try {
+      const data = await apiRequest(`/appointments/${target._id}/cancel`, {
+        method: "PATCH",
+        token,
+      });
+
+      const updated = data.appointment;
+      setAppointments((prev) =>
+        prev.map((item) => (item._id === updated._id ? updated : item))
+      );
+      setActionMessage(`Appointment ${appointmentNo} has been cancelled.`);
+    } catch (err) {
+      if (err.status === 401) {
+        logout();
+        navigate("/");
+        return;
+      }
+      setError(err.message || "Unable to cancel appointment.");
+    }
+  };
+
+  // Combined client-side filtering without additional API requests
+  const filteredAppointments = appointments.filter((appt) => {
+    const matchesStatus =
+      statusFilter === "All" || appt.status === statusFilter;
+    const matchesVisitType =
+      visitTypeFilter === "All" || appt.visitType === visitTypeFilter;
+    return matchesStatus && matchesVisitType;
+  });
+
+  return (
+    <main className="container page-section">
+      <div className="page-header">
+        <div>
+          <span className="page-eyebrow">Patient Schedule</span>
+          <h1 style={{ marginBottom: 0 }}>My Appointments</h1>
+          <p className="page-subtitle">
+            Review upcoming and past consultations, filter by status or visit
+            type, and manage eligible bookings.
+          </p>
+        </div>
+
+        <Link to="/book" className="btn btn-primary">
+          <CalendarPlus size={17} />
+          New Appointment
+        </Link>
+      </div>
+
+      <div className="filters-bar" aria-label="Appointment filters">
+        <div className="filter-field">
+          <label htmlFor="status-filter" className="form-label">
+            Status
+          </label>
+          <select
+            id="status-filter"
+            className="form-control"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="All">All</option>
+            <option value="booked">booked</option>
+            <option value="checked-in">checked-in</option>
+            <option value="in-consultation">in-consultation</option>
+            <option value="completed">completed</option>
+            <option value="cancelled">cancelled</option>
+          </select>
+        </div>
+
+        <div className="filter-field">
+          <label htmlFor="visit-type-filter" className="form-label">
+            Visit Type
+          </label>
+          <select
+            id="visit-type-filter"
+            className="form-control"
+            value={visitTypeFilter}
+            onChange={(e) => setVisitTypeFilter(e.target.value)}
+          >
+            <option value="All">All</option>
+            <option value="in-person">in-person</option>
+            <option value="video">video</option>
+          </select>
+        </div>
+      </div>
+
+      {actionMessage && (
+        <div className="alert alert-info" role="status">
+          {actionMessage}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="surface-card">
+          <Loading message="Loading your appointments..." />
+        </div>
+      ) : error ? (
+        <div className="alert alert-error" role="alert">
+          {error}
+        </div>
+      ) : filteredAppointments.length === 0 ? (
+        <div className="surface-card" style={{ textAlign: "center", padding: "2.5rem" }}>
+          <h2 style={{ fontSize: "1.15rem", marginBottom: "0.45rem" }}>
+            No appointments match your current selection
+          </h2>
+          <p style={{ color: "var(--text-secondary)", marginBottom: "1.25rem" }}>
+            {appointments.length === 0
+              ? "You haven't booked an appointment yet."
+              : "Try adjusting the status or visit type filter."}
+          </p>
+          <Link to="/book" className="btn btn-primary">
+            Book an Appointment
+          </Link>
+        </div>
+      ) : (
+        <div className="appointments-grid">
+          {filteredAppointments.map((appt) => (
+            <AppointmentCard
+              key={appt._id}
+              appointmentNo={appt.appointmentNo}
+              doctorName={appt.doctorId?.name || "Clinic Doctor"}
+              date={appt.date}
+              timeSlot={appt.timeSlot}
+              visitType={appt.visitType}
+              status={appt.status}
+              fee={appt.fee}
+              onCancel={handleCancel}
+            />
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
